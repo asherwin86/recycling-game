@@ -1,21 +1,100 @@
 # Bin Day
 
-A 3D recycling truck game for Windows, built in Python. Best played with a controller.
+A 3D recycling truck game for Windows, written in Python. Drive round a town emptying kerbside bins into your truck, decide
+whether to tip at the nearby transfer station or make the long haul to the landfill, then clock on at the sorting line.
+Built for a controller, with a keyboard fallback.
+
+## Play it
+
+1. Download **`BinDay.exe`** from the [latest release](https://github.com/asherwin86/recycling-game/releases/latest).
+2. Run it. It's a single file with the music built in. The first launch takes a few seconds to unpack.
+
+Windows may show a SmartScreen warning because the exe isn't code-signed. Choose **More info**, then **Run anyway**.
+
+If the game ever fails to start, it writes the error to `crash.log` next to the exe.
+
+## The jobs
+
+### Kerbside runs
+Three runs, one per bin colour: **recycling** (yellow lids), **general waste** (red) and **garden waste** (green). Each
+run is a 10 minute shift around a town of about 100 houses.
+
+1. **Grab** a bin with the truck's arm and swing it over the hopper at the back.
+2. **Tip** it in. The arm refuses bins of the wrong colour, so each run only takes its own colour.
+3. **Pack** the hopper with the compactor blade. The hopper holds 70 kg of loose waste and the truck body holds 420 kg
+   packed, so you can't just keep tipping.
+4. **Dump** the load when you're full. You have two choices:
+
+| | Transfer station | Landfill |
+|---|---|---|
+| Distance | Close | Far across town |
+| Tip time | 4 seconds | 12 seconds |
+| Catch | The bunker holds 1,500 kg and only drains slowly, so it can be full | Never full |
+
+You're paid per bin and per kilogram tipped, so a good shift is about planning your route and your dumps.
+
+### Sorting line at the MRF
+Two conveyor belts, one per stick. When an item reaches the pick zone, flick that stick toward the right chute:
+
+| Flick | Material |
+|---|---|
+| Up | Paper |
+| Right | Plastic |
+| Down | Glass |
+| Left | Metal |
+
+Black bags are contamination, so **leave them on the belt**. Correct sorts build a combo, and mistakes cost points.
+The shift is 60 seconds.
+
+### Coming soon
+Skip bin truck, front loader, e-waste and bulky pickup are on the menu as placeholders.
+
+## Controls
+
+| | Controller | Keyboard |
+|---|---|---|
+| Steer | Left stick | A / D |
+| Accelerate / brake and reverse | RT / LT | W / S |
+| Move the arm | Right stick | Arrow keys |
+| Grab or release a bin | A | Space |
+| Pack the hopper (hold) | RB | F |
+| Tip a load at a dump site (hold) | X | E |
+| Camera: chase or high | Y | Tab |
+| Horn | B | H |
+| Gyro fine-aim for the arm (hold) | LB | not available |
+| Pause | Start | Esc |
+| Next track | View / Back | N |
+| Menu | Stick or D-pad, A to select | W / S or arrows, Enter |
+
+Xbox, PlayStation and Switch Pro controllers work through SDL's standard gamepad mapping, including rumble. If your pad
+has a gyro, hold LB to fine-aim the arm by tilting the controller. You can plug a pad in or out at any time.
+
+## Music
+
+The release exe has five tracks built in. Add your own by putting `.mp3` files in a `music-preset/` folder next to
+`BinDay.exe`; they join the shuffled playlist.
+
+Music in the release:
+
+- Kevin MacLeod (incompetech.com), "If I Had a Chicken", licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Silent Partner, "Blue Skies" and "Spring In My Step"
+- Media Right Productions, "Jazz In Paris"
+- YouTube Audio Library, "Outer Space"
+
+The music is not in this repository, so running from source is silent until you add an `.mp3` to `music-preset/`.
+Sound effects are synthesised in code.
+
+## Run from source
+
+You need Windows and a recent Python 3 (developed and tested on 3.14).
 
 ```
 pip install -r requirements.txt
 python main.py
 ```
 
-(or double-click `run.bat`)
-
-## Music
-
-Put `.mp3` files in a `music-preset/` folder next to `main.py` and they play as a shuffled playlist. The repo
-doesn't include any music (licences vary per track), so a fresh clone is silent until you add some.
-
-When you build the exe (below), everything in `music-preset/` is embedded inside `BinDay.exe`. Players can still add
-more tracks by putting a `music-preset/` folder next to the exe.
+Or double-click `run.bat`. The dependencies are [Panda3D](https://www.panda3d.org/) for the 3D view and
+[pygame-ce](https://pyga.me/) for controllers, audio and the on-screen HUD.
 
 ## Build the exe
 
@@ -24,42 +103,45 @@ pip install pyinstaller
 build_exe.bat
 ```
 
-This makes a single `dist\BinDay.exe` with the music embedded. If it ever fails to start, it writes the error to
-`crash.log` beside it.
+This produces a single `dist\BinDay.exe`. Anything in `music-preset/` is embedded inside it.
 
-## Jobs
+## Tuning
 
-- **Kerbside runs**: recycling (yellow lids), general waste (red) and garden waste (green). Drive the town,
-  grab bins with the arm, tip them in the hopper, pack the hopper, and dump the load.
-  - **Transfer station**: close and quick to tip, but its bunker fills up and drains slowly.
-  - **Landfill**: far away and slow to tip, but never full.
-- **Sorting line at the MRF**: two belts, one per stick. Flick toward the right chute.
+Everything you're likely to want to change is in [`game/config.py`](game/config.py): shift length, truck and hopper
+capacities, pay rates, transfer station and landfill times, truck speed, arm reach, gyro sensitivity, and graphics
+(shadows, shadow quality, MSAA). If the game runs slowly on your GPU, set `MSAA_SAMPLES = 0` or `SHADOWS = False`.
 
-## Controls
+## Tests
 
-| | Controller | Keyboard |
-|---|---|---|
-| Steer | Left stick | A / D |
-| Drive / brake + reverse | RT / LT | W / S |
-| Arm | Right stick | Arrow keys |
-| Grab / release bin | A | Space |
-| Pack hopper | RB (hold) | F |
-| Tip load at a dump site | X (hold) | E |
-| Camera: chase / high | Y | Tab |
-| Horn | B | H |
-| Gyro arm aim (pads with a gyro) | LB (hold) | n/a |
-| Pause | Start | Esc |
-| Next track | View / Back | N |
+```
+python tests/smoke.py
+python tests/pad_test.py
+```
 
-## Layout
+- `smoke.py` plays through the game headlessly with scripted input: driving, grabbing, tipping, packing, both dump
+  sites, pausing, the results screens, the sorting line, and a random-input soak test. It saves screenshots to `tests/out/`.
+- `pad_test.py` drives the real controller code with an SDL virtual gamepad: connecting, sticks, triggers, buttons,
+  unplugging, hot-plugging, and starting the game with a pad already attached.
 
-- `main.py`: window, lighting, HUD compositing, state stack
-- `game/world.py`: town layout, houses, bins, facilities (pure simulation)
-- `game/truck.py`: driving physics and collisions
-- `game/kerbside.py`: the kerbside job (arm, packing, dumping, HUD)
-- `game/sorting.py`: the sorting job
-- `game/scene3d.py`, `game/meshes.py`: the 3D views, built from code (no model files)
-- `game/inputs.py`: controller (SDL) + keyboard + gyro
-- `game/audio.py`: music playlist from `music-preset/` and synthesised effects
-- `game/config.py`: tunables (shift length, capacities, gyro sensitivity, graphics)
-- `tests/smoke.py`: headless scripted play-through that also saves screenshots to `tests/out/`
+Real controller hardware, rumble and gyro feel haven't been tested by hand yet, so bug reports are welcome.
+
+## How it's put together
+
+| File | What it does |
+|---|---|
+| `main.py` | Window, lighting, HUD compositing, game state stack |
+| `game/world.py` | Town layout, houses, bins, facilities (pure simulation) |
+| `game/truck.py` | Driving physics and collisions |
+| `game/kerbside.py` | The kerbside job: arm, packing, dumping, HUD |
+| `game/sorting.py` | The sorting line |
+| `game/screens.py` | Menu, pause and results screens |
+| `game/scene3d.py`, `game/meshes.py` | The 3D scenes, built from code with no model files |
+| `game/inputs.py` | Controller (SDL), keyboard and gyro |
+| `game/audio.py` | Music playlist and synthesised sound effects |
+| `game/config.py` | Tunable settings |
+
+The simulation runs in a flat 2D world and the 3D views are drawn from it, which keeps the game logic simple to test.
+
+## Licence
+
+[MIT](LICENSE). The bundled music has its own licences, listed above.
