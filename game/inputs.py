@@ -67,10 +67,7 @@ class Gyro:
         self.ptr = None
         self._buf = (ctypes.c_float * 3)()
         try:
-            base = Path(pygame.__file__).parent
-            candidates = [base / "SDL2.dll", base.parent / "SDL2.dll", Path(sys.executable).parent / "SDL2.dll"]
-            dll = next(p for p in candidates if p.exists())
-            self.sdl = ctypes.CDLL(str(dll))
+            self.sdl = self._load_sdl()
             self.sdl.SDL_GameControllerOpen.restype = ctypes.c_void_p
             self.sdl.SDL_GameControllerOpen.argtypes = [ctypes.c_int]
             self.sdl.SDL_GameControllerHasSensor.argtypes = [ctypes.c_void_p, ctypes.c_int]
@@ -80,6 +77,19 @@ class Gyro:
             self.available = True
         except (OSError, AttributeError, StopIteration):
             self.available = False
+
+    @staticmethod
+    def _load_sdl():
+        """Return pygame's own SDL2 (a second copy would be a separate, uninitialised SDL and could crash)."""
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetModuleHandleW.restype = ctypes.c_void_p
+        kernel32.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]
+        handle = kernel32.GetModuleHandleW("SDL2.dll")
+        if handle:
+            return ctypes.CDLL("SDL2.dll", handle=handle)
+        base = Path(pygame.__file__).parent
+        candidates = [base / "SDL2.dll", base.parent / "SDL2.dll", Path(sys.executable).parent / "SDL2.dll"]
+        return ctypes.CDLL(str(next(p for p in candidates if p.exists())))
 
     def poll_devices(self):
         """SDL only refreshes pad state when told to (we have no SDL event loop)."""
@@ -155,17 +165,21 @@ class Input:
                 try:
                     self.pad = sdlc.Controller(i)
                     self.pad_index = i
-                    self.pad_name = sdlc.name_forindex(i) or "Controller"
-                    self.gyro.attach(i)
-                    return
-                except pygame.error:
+                    self.pad_name = str(getattr(self.pad, "name", "") or "Controller")
+                except Exception:           # a misbehaving pad must never take the game down
                     self.pad = None
+                    continue
+                try:
+                    self.gyro.attach(i)
+                except Exception:
+                    self.gyro.ok = False
+                return
 
     def rumble(self, low, high, ms):
         if self.pad is not None:
             try:
                 self.pad.rumble(low, high, ms)
-            except pygame.error:
+            except Exception:
                 pass
 
     # -- per-frame poll ------------------------------------------------------
@@ -182,16 +196,22 @@ class Input:
         lx = ly = rx = ry = lt = rt = 0.0
         pad = self.pad
         if pad is not None:
-            ax = lambda a: pad.get_axis(a) / 32767.0
-            lx, ly = _stick(ax(pygame.CONTROLLER_AXIS_LEFTX), ax(pygame.CONTROLLER_AXIS_LEFTY))
-            rx, ry = _stick(ax(pygame.CONTROLLER_AXIS_RIGHTX), ax(pygame.CONTROLLER_AXIS_RIGHTY))
-            lt = max(0.0, ax(pygame.CONTROLLER_AXIS_TRIGGERLEFT))
-            rt = max(0.0, ax(pygame.CONTROLLER_AXIS_TRIGGERRIGHT))
-            lt = lt if lt > 0.05 else 0.0
-            rt = rt if rt > 0.05 else 0.0
-            for name, b in BUTTONS.items():
-                if pad.get_button(b):
-                    now.add(name)
+            try:
+                ax = lambda a: pad.get_axis(a) / 32767.0
+                lx, ly = _stick(ax(pygame.CONTROLLER_AXIS_LEFTX), ax(pygame.CONTROLLER_AXIS_LEFTY))
+                rx, ry = _stick(ax(pygame.CONTROLLER_AXIS_RIGHTX), ax(pygame.CONTROLLER_AXIS_RIGHTY))
+                lt = max(0.0, ax(pygame.CONTROLLER_AXIS_TRIGGERLEFT))
+                rt = max(0.0, ax(pygame.CONTROLLER_AXIS_TRIGGERRIGHT))
+                lt = lt if lt > 0.05 else 0.0
+                rt = rt if rt > 0.05 else 0.0
+                for name, b in BUTTONS.items():
+                    if pad.get_button(b):
+                        now.add(name)
+            except Exception:
+                self.pad = None
+                self.gyro.ok = False
+                lx = ly = rx = ry = lt = rt = 0.0
+                now = set()
 
         k = self.keys
         for name, keys in KEYS.items():
