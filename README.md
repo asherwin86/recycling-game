@@ -11,8 +11,11 @@ python main.py
 
 ## Music
 
-Drop your own `.mp3` files in a `music-preset/` folder next to `main.py` (or next to `BinDay.exe`) and they play
-as a shuffled playlist. No music is included in the repo; the game runs silently without it.
+Put `.mp3` files in a `music-preset/` folder next to `main.py` and they play as a shuffled playlist. The repo
+doesn't include any music (licences vary per track), so a fresh clone is silent until you add some.
+
+When you build the exe (below), everything in `music-preset/` is embedded inside `BinDay.exe`. Players can still add
+more tracks by putting a `music-preset/` folder next to the exe.
 
 ## Build the exe
 
@@ -21,8 +24,8 @@ pip install pyinstaller
 build_exe.bat
 ```
 
-This makes `dist\BinDay\BinDay.exe` (a folder you can zip and share) and copies `music-preset/` next to it.
-If the exe ever fails to start, it writes the error to `crash.log` beside it.
+This makes a single `dist\BinDay.exe` with the music embedded. If it ever fails to start, it writes the error to
+`crash.log` beside it.
 
 ## Jobs
 

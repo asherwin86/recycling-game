@@ -2,9 +2,12 @@
 import sys
 from pathlib import Path
 
-# When packaged as an exe, look for music-preset/ next to the exe, not inside the bundle.
+# When packaged as an exe, ROOT is the folder the exe sits in.
 ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
-MUSIC_DIR = ROOT / "music-preset"
+# Music is read from inside the exe (bundled at build time) and also from a music-preset/ folder next to it,
+# so players can add their own tracks.
+_BUNDLE = Path(getattr(sys, "_MEIPASS", ROOT))
+MUSIC_DIRS = [_BUNDLE / "music-preset"] + ([ROOT / "music-preset"] if _BUNDLE != ROOT else [])
 
 W, H = 1280, 720
 FPS = 60

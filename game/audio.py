@@ -5,7 +5,7 @@ import random
 
 import pygame
 
-from .config import MUSIC_DIR
+from .config import MUSIC_DIRS
 
 
 def _make(rate, dur, fn, volume=1.0, channels=2):
@@ -36,7 +36,7 @@ class Audio:
             self.ok = True
         except pygame.error:
             return
-        self.tracks = sorted(MUSIC_DIR.glob("*.mp3"))
+        self.tracks = sorted({p.name: p for d in MUSIC_DIRS for p in d.glob("*.mp3")}.values())
         random.shuffle(self.tracks)
         self._build_sfx()
         self.set_volume(self.volume)
