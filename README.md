@@ -85,10 +85,15 @@ If your pad exposes a gyro to games, it can do two things:
 
 Gyro steering is off by default, so setting the controller down never steers by accident.
 
-Not every pad shows its gyro to games. Pads that do include the Switch Pro Controller and PlayStation DualShock 4 and
-DualSense. Some others only expose it in a particular mode, for example the 8BitDo Ultimate 2 reportedly needs its
-Switch mode, and in its default PC mode the menu will say **unavailable**. Gyro support has only been tested with
-simulated sensor data so far, not on real hardware.
+Not every pad shows its gyro to games:
+
+- **Works:** the PlayStation DualShock 4 (gyro steering confirmed working), and the Switch Pro Controller and
+  DualSense, which expose their gyro in the same way but haven't been tried.
+- **No gyro:** Xbox controllers don't have one at all.
+- **Hidden:** some pads have a gyro that games can't read. The 8BitDo Ultimate 2 Wireless (PC model) didn't expose it
+  in D-input mode.
+
+When the game can't read a gyro, the menu says **unavailable**. Arm fine-aim (LB) hasn't been confirmed by hand yet.
 
 ## Music
 
@@ -144,7 +149,9 @@ python tests/pad_test.py
 - `pad_test.py` drives the real controller code with an SDL virtual gamepad: connecting, sticks, triggers, buttons,
   unplugging, hot-plugging, and starting the game with a pad already attached.
 
-Real controller hardware, rumble and gyro feel haven't been tested by hand yet, so bug reports are welcome.
+On real hardware, gyro steering has been tried on a PlayStation DualShock 4 and works well, and an Xbox Series
+controller and an 8BitDo Ultimate 2 Wireless are recognised without errors. Rumble and the LB arm fine-aim haven't been
+confirmed by hand, so bug reports are welcome.
 
 ## How it's put together
 
