@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+tests/out/
+.venv/
+build/
+dist/
+crash.log
+# Music is not committed (licences/attribution vary per track). Put your own mp3s in music-preset/.
+music-preset/
