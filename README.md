@@ -20,7 +20,8 @@ Three runs, one per bin colour: **recycling** (yellow lids), **general waste** (
 run is a 10 minute shift around a town of about 100 houses.
 
 1. **Grab** a bin with the truck's arm and swing it over the hopper at the back.
-2. **Tip** it in. The arm refuses bins of the wrong colour, so each run only takes its own colour.
+2. **Tip** it in. The arm refuses bins of the wrong colour, and the first time you try one you're fined $25 (your balance
+   can go negative). Each wrong bin is only fined once.
 3. **Pack** the hopper with the compactor blade. The hopper holds 70 kg of loose waste and the truck body holds 420 kg
    packed, so you can't just keep tipping.
 4. **Dump** the load when you're full. You have two choices:

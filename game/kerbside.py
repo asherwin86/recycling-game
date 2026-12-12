@@ -17,6 +17,13 @@ JOB_TITLES = {"yellow": "Recycling run", "red": "General waste run", "green": "G
 FAC_COL = {"depot": (80, 140, 255), "transfer": (255, 150, 60), "landfill": (230, 90, 90)}
 
 
+
+def _dollars(v):
+    """'$12' or '-$25' (never '$-25')."""
+    v = round(v)
+    return "-$%d" % -v if v < 0 else "$%d" % v
+
+
 class KerbsideState:
     overlay = False
 
@@ -76,7 +83,7 @@ class KerbsideState:
         self.leave()
         from .screens import ResultsState
         s = self.stats
-        rows = [("Money earned", "$%d" % round(self.money)),
+        rows = [("Money earned", _dollars(self.money)),
                 ("Bins emptied", s["bins"]),
                 ("Contamination fines", s["fines"]),
                 ("Waste collected", "%d kg" % round(s["kg"])),
@@ -161,7 +168,15 @@ class KerbsideState:
             b = min(near, key=lambda b: b.pos.distance_to(tip_world))
             if b.colour != self.colour:
                 self.g.audio.play("buzz")
-                self.say("That's a %s bin: not on this run." % BIN_NAME[b.colour].lower(), (255, 150, 120), 2.0)
+                if getattr(b, "fined", False):               # one fine per bin, however many times you try it
+                    self.say("That's a %s bin: not on this run." % BIN_NAME[b.colour].lower(), (255, 150, 120), 2.0)
+                else:
+                    b.fined = True
+                    self.money -= config.CONTAMINATION_FINE
+                    self.stats["fines"] += 1
+                    inp.rumble(0.5, 0.0, 200)
+                    self.say("Wrong bin! %s is not on this run: -$%d fine." % (BIN_NAME[b.colour], config.CONTAMINATION_FINE),
+                             (255, 120, 100), 2.5)
                 return
             b.state = "held"
             self.held = b
@@ -322,7 +337,7 @@ class KerbsideState:
         s = self.stats
         ui.panel(surf, Rect(14, 14, 250, 118))
         ui.text(surf, JOB_TITLES[self.colour], 18, BIN_COL[self.colour], (28, 22), bold=True)
-        ui.text(surf, "$%d" % round(self.money), 34, (140, 255, 160), (28, 46), bold=True)
+        ui.text(surf, _dollars(self.money), 34, (140, 255, 160) if self.money >= 0 else (255, 120, 100), (28, 46), bold=True)
         m, sec = divmod(max(0, int(self.time_left)), 60)
         ui.text(surf, "%d:%02d" % (m, sec), 24, (255, 255, 255), (250, 52), "topright")
         left = self.world.remaining(self.colour)

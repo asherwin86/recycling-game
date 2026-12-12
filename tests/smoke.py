@@ -152,9 +152,16 @@ frame(g, inp, 2)
 k.arm = Vector2(0, 0)
 k.truck.pos = rb.home - Vector2(0, 0)
 frame(g, inp, 1)
+money_before, fines_before = k.money, k.stats["fines"]
 inp.pressed = {"a"}
 frame(g, inp)
 check(k.held is None, "red bin can't be grabbed on a recycling run")
+check(abs(k.money - (money_before - config.CONTAMINATION_FINE)) < 0.01 and k.stats["fines"] == fines_before + 1,
+      "wrong bin costs the $%d fine (money %.0f -> %.0f, fines %d)" % (config.CONTAMINATION_FINE, money_before, k.money, k.stats["fines"]))
+inp.pressed = {"a"}
+frame(g, inp)
+check(abs(k.money - (money_before - config.CONTAMINATION_FINE)) < 0.01 and k.stats["fines"] == fines_before + 1,
+      "same wrong bin is only fined once")
 
 # ---- packing ----
 inp.held = {"rb"}

@@ -33,6 +33,12 @@ sdl.SDL_JoystickOpen.argtypes = [ctypes.c_int]
 sdl.SDL_JoystickSetVirtualAxis.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int16]
 sdl.SDL_JoystickSetVirtualButton.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint8]
 sdl.SDL_JoystickDetachVirtual.argtypes = [ctypes.c_int]
+sdl.SDL_JoystickNameForIndex.restype = ctypes.c_char_p
+sdl.SDL_JoystickNameForIndex.argtypes = [ctypes.c_int]
+
+# A real controller may be plugged in while this runs. Make the game see only our virtual pad.
+_real_is_controller = sdlc.is_controller
+sdlc.is_controller = lambda i: _real_is_controller(i) and sdl.SDL_JoystickNameForIndex(i) == b"Test Virtual Pad"
 
 # Standard layout of SDL's virtual game controller
 AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT = range(6)
@@ -43,6 +49,7 @@ BTN_RB, BTN_DUP, BTN_DDOWN = 10, 11, 12
 def attach_pad():
     d = VirtualJoystickDesc()
     d.version, d.type, d.naxes, d.nbuttons, d.nhats = 1, 1, 6, 15, 0
+    d.vendor_id, d.product_id = 0x1234, 0x5678
     d.name = b"Test Virtual Pad"
     idx = sdl.SDL_JoystickAttachVirtualEx(ctypes.byref(d))
     sdl.SDL_JoystickUpdate()
