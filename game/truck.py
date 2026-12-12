@@ -47,7 +47,7 @@ class Truck:
                 self.speed = 0.0
         self.speed = max(-config.TRUCK_MAX_REVERSE, min(max_fwd, self.speed))
 
-        steer = inp.lx
+        steer = max(-1.0, min(1.0, inp.lx + getattr(inp, "gyro_steer", 0.0)))
         self.steer = steer
         grip = max(-1.0, min(1.0, self.speed / 70.0))
         self.h += steer * 1.5 * grip * dt

@@ -105,6 +105,9 @@ class KerbsideState:
             a.play_next()
         if "b" in inp.pressed:
             a.play("horn")
+        if "ls" in inp.pressed and getattr(inp, "gyro_steer_mode", 0) and inp.has_tilt:
+            inp.recentre()
+            self.say("Steering recentred", (200, 220, 255), 1.2)
 
         self.time_left -= dt
         self.warn_cd = max(0.0, self.warn_cd - dt)

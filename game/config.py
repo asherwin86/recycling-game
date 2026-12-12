@@ -40,6 +40,10 @@ GYRO_YAW_SIGN = -1.0
 GYRO_PITCH_SIGN = -1.0
 GYRO_MAX_OFFSET = 70.0
 GYRO_RECENTRE_PER_S = 1.5
+GYRO_STEER_FULL_DEG = 40.0       # tilt the pad this far (like a steering wheel) for full lock
+GYRO_STEER_DEADZONE_DEG = 4.0
+GYRO_STEER_SIGN = 1.0            # -1 flips left/right; the menu also has a "reversed" option
+GYRO_STEER_SMOOTH = 18.0         # higher = snappier, lower = smoother
 
 # --- Graphics ---------------------------------------------------------------
 SHADOWS = True

@@ -13,6 +13,44 @@ W, H = config.W, config.H
 PANEL_X = 330           # centre of the menu column
 
 
+GYRO_STEER_NAMES = ["Off", "On", "On (reversed)"]
+
+
+def gyro_steer_label(inp):
+    if not inp.has_tilt:
+        return "Gyro steering:  unavailable" if inp.has_pad else "Gyro steering:  needs a controller"
+    return "Gyro steering:  < %s >" % GYRO_STEER_NAMES[inp.gyro_steer_mode]
+
+
+def gyro_status(inp):
+    if inp.has_tilt:
+        return "  (gyro steering ready" + (", hold LB to aim)" if inp.has_gyro else ")")
+    return "  (no gyro detected)"
+
+
+def tilt_meter(surf, inp, cx, y, backing=False):
+    """Live steering-wheel bar so the player can see which way tilting steers."""
+    if backing:
+        ui.panel(surf, pygame.Rect(cx - 210, y - 18, 420, 96), (10, 16, 22), 190, 14)
+    if not inp.has_tilt:
+        ui.text(surf, "No gyro detected on this controller.", 16, (240, 200, 120), (cx, y + 4), "center")
+        ui.text(surf, "Some pads only expose it in Switch mode.", 15, (190, 200, 210), (cx, y + 30), "center")
+        return
+    ui.text(surf, "Tilt the controller like a wheel. Left-stick click recentres.", 15, (190, 200, 210), (cx, y - 2), "center")
+    bar = pygame.Rect(0, 0, 320, 14)
+    bar.center = (cx, y + 28)
+    pygame.draw.rect(surf, (30, 40, 48), bar, border_radius=7)
+    steer = inp.steer_from_tilt(inp.gyro_steer_mode == 2)
+    mid = bar.centerx
+    x = mid + steer * (bar.w / 2 - 8)
+    if abs(steer) > 0:
+        r = pygame.Rect(min(mid, x), bar.top + 2, abs(x - mid), bar.h - 4)
+        pygame.draw.rect(surf, (60, 170, 110), r, border_radius=5)
+    pygame.draw.line(surf, (200, 210, 220), (mid, bar.top - 3), (mid, bar.bottom + 3), 2)
+    pygame.draw.circle(surf, (255, 255, 255), (round(x), bar.centery), 8)
+    ui.text(surf, "%+d deg" % round(math.degrees(inp.tilt)), 14, (170, 180, 190), (cx, bar.bottom + 8), "midtop")
+
+
 class MenuState:
     overlay = False
 
@@ -26,6 +64,7 @@ class MenuState:
             ("Garden waste run (green lids)", "kerb_green", True),
             ("Sorting line at the MRF", "sorting", True),
             ("Music volume", "volume", True),
+            ("Gyro steering", "gyro_steer", True),
             ("Quit", "quit", True),
             ("Coming soon: skip bin truck, front loader, e-waste, bulky pickup", None, False),
         ]
@@ -64,6 +103,13 @@ class MenuState:
                 self.g.audio.set_volume(self.g.audio.volume - 0.1)
             if "right" in inp.pressed:
                 self.g.audio.set_volume(self.g.audio.volume + 0.1)
+        if key == "gyro_steer":
+            if "left" in inp.pressed:
+                inp.cycle_gyro_steer(-1)
+            if "right" in inp.pressed or "a" in inp.pressed:
+                inp.cycle_gyro_steer(1)
+        if "ls" in inp.pressed:
+            inp.recentre()
         if "back" in inp.pressed:
             self.g.audio.play_next()
 
@@ -105,16 +151,20 @@ class MenuState:
             text = label
             if key == "volume":
                 text = "Music volume:  < %d%% >" % round(self.g.audio.volume * 100)
+            elif key == "gyro_steer":
+                text = gyro_steer_label(self.g.inp)
             if ok:
                 ui.text(surf, text, 28, col, (PANEL_X, y + 16), "center", bold=sel)
-                y += 52
+                y += 48
             else:
                 ui.text(surf, text, 15, col, (PANEL_X, y + 14), "center")
                 y += 40
         inp = self.g.inp
-        status = ("Controller: %s" % inp.pad_name + ("  (gyro ready: hold LB to aim)" if inp.has_gyro else "")) \
+        status = ("Controller: %s" % inp.pad_name + gyro_status(inp)) \
             if inp.has_pad else "No controller found, using keyboard"
         ui.text(surf, status, 18, (150, 230, 170) if inp.has_pad else (240, 200, 120), (PANEL_X, H - 130), "center")
+        if self.items[self.sel][1] == "gyro_steer":
+            tilt_meter(surf, inp, 990, 600, backing=True)
         ui.text(surf, "Left stick steer  |  RT/LT drive/brake  |  Right stick arm", 15, (190, 200, 210),
                 (PANEL_X, H - 100), "center")
         ui.text(surf, "A grab  |  RB pack  |  X tip  |  Y camera  |  Start pause  |  View next track", 15,
@@ -130,7 +180,7 @@ class PauseState:
     def __init__(self, game, under):
         self.g, self.under = game, under
         self.sel = 0
-        self.items = ["Resume", "Music volume", "End shift now", "Quit to menu"]
+        self.items = ["Resume", "Music volume", "Gyro steering", "End shift now", "Quit to menu"]
 
     def destroy(self):
         pass
@@ -146,6 +196,13 @@ class PauseState:
                 self.g.audio.set_volume(self.g.audio.volume - 0.1)
             if "right" in inp.pressed:
                 self.g.audio.set_volume(self.g.audio.volume + 0.1)
+        if self.sel == 2:
+            if "left" in inp.pressed:
+                inp.cycle_gyro_steer(-1)
+            if "right" in inp.pressed or "a" in inp.pressed:
+                inp.cycle_gyro_steer(1)
+        if "ls" in inp.pressed:
+            inp.recentre()
         if "back" in inp.pressed:
             self.g.audio.play_next()
         if "start" in inp.pressed or "b" in inp.pressed:
@@ -154,10 +211,10 @@ class PauseState:
         if "a" in inp.pressed:
             if self.sel == 0:
                 self.g.pop()
-            elif self.sel == 2:
+            elif self.sel == 3:
                 self.g.pop()
                 self.under.finish()
-            elif self.sel == 3:
+            elif self.sel == 4:
                 self.g.pop()
                 self.under.leave()
                 self.g.change(MenuState(self.g))
@@ -170,10 +227,14 @@ class PauseState:
         for i, label in enumerate(self.items):
             if i == 1:
                 label = "Music volume:  < %d%% >" % round(self.g.audio.volume * 100)
+            elif i == 2:
+                label = gyro_steer_label(self.g.inp)
             sel = i == self.sel
             if sel:
                 ui.panel(surf, pygame.Rect(W / 2 - 220, 280 + i * 56 - 6, 440, 46), (40, 110, 70), 235)
             ui.text(surf, label, 28, (255, 255, 255) if sel else (180, 190, 200), (W / 2, 296 + i * 56), "center", bold=sel)
+        if self.sel == 2:
+            tilt_meter(surf, self.g.inp, W / 2, 296 + len(self.items) * 56 + 8)
 
 
 class ResultsState:

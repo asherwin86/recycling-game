@@ -63,12 +63,32 @@ Skip bin truck, front loader, e-waste and bulky pickup are on the menu as placeh
 | Camera: chase or high | Y | Tab |
 | Horn | B | H |
 | Gyro fine-aim for the arm (hold) | LB | not available |
+| Gyro steering (tilt like a wheel) | Turn on in the menu | not available |
+| Recentre gyro steering | Left stick click (L3) | not available |
 | Pause | Start | Esc |
 | Next track | View / Back | N |
 | Menu | Stick or D-pad, A to select | W / S or arrows, Enter |
 
-Xbox, PlayStation and Switch Pro controllers work through SDL's standard gamepad mapping, including rumble. If your pad
-has a gyro, hold LB to fine-aim the arm by tilting the controller. You can plug a pad in or out at any time.
+Xbox, PlayStation and Switch Pro controllers work through SDL's standard gamepad mapping, including rumble. You can
+plug a pad in or out at any time.
+
+### Gyro
+
+If your pad exposes a gyro to games, it can do two things:
+
+- **Arm fine-aim:** hold LB and tilt the controller to nudge the arm.
+- **Gyro steering:** turn **Gyro steering** on in the main menu or pause menu, then hold the controller like a steering
+  wheel and tilt it left or right (about 40 degrees is full lock). It adds to the left stick, so you can use both.
+  The menu shows a live tilt bar so you can check it turns the right way; choose **On (reversed)** if it doesn't.
+  Click the left stick (L3) to make your current pose "straight ahead". Steering by tilt pauses while you hold LB. The
+  setting is remembered in `settings.json` next to the game.
+
+Gyro steering is off by default, so setting the controller down never steers by accident.
+
+Not every pad shows its gyro to games. Pads that do include the Switch Pro Controller and PlayStation DualShock 4 and
+DualSense. Some others only expose it in a particular mode, for example the 8BitDo Ultimate 2 reportedly needs its
+Switch mode, and in its default PC mode the menu will say **unavailable**. Gyro support has only been tested with
+simulated sensor data so far, not on real hardware.
 
 ## Music
 
@@ -139,6 +159,7 @@ Real controller hardware, rumble and gyro feel haven't been tested by hand yet, 
 | `game/scene3d.py`, `game/meshes.py` | The 3D scenes, built from code with no model files |
 | `game/inputs.py` | Controller (SDL), keyboard and gyro |
 | `game/audio.py` | Music playlist and synthesised sound effects |
+| `game/settings.py` | The few saved settings (gyro steering mode) |
 | `game/config.py` | Tunable settings |
 
 The simulation runs in a flat 2D world and the 3D views are drawn from it, which keeps the game logic simple to test.

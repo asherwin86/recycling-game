@@ -10,6 +10,8 @@ from pathlib import Path
 
 os.environ["BINDAY_OFFSCREEN"] = "1"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
+import tempfile                                       # noqa: E402
+os.environ["BINDAY_SETTINGS"] = os.path.join(tempfile.mkdtemp(), "settings.json")   # never touch real settings
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from game.inputs import Input, Gyro                  # noqa: E402
@@ -130,7 +132,117 @@ check(inp.has_pad, "hot-plugged pad is picked up")
 sdl.SDL_JoystickDetachVirtual(idx)
 sdl.SDL_JoystickUpdate()
 
-# ---- 6. the whole game with a pad connected at launch ----
+# ---- 6. tilt steering (the virtual pad has no sensors, so fake the accelerometer values) ----
+import json                                          # noqa: E402
+import math                                          # noqa: E402
+from game import config, inputs as inputs_mod, settings   # noqa: E402
+
+G = 9.81
+
+
+class FakeClock:
+    t = 1000.0
+
+    def monotonic(self):
+        return self.t
+
+
+real_time = inputs_mod.time
+clock = FakeClock()
+inputs_mod.time = clock
+idx, h = attach_pad()
+inp = Input()
+check(inp.has_pad and not inp.has_tilt, "virtual pad has no accelerometer -> tilt steering unavailable")
+inp.gyro_steer_mode = 1
+inp.update()
+check(inp.gyro_steer == 0.0, "no accelerometer -> no steering value")
+
+accel = [(0.0, G, 0.0)]
+inp.gyro.accel_ok = True
+inp.gyro.read_accel = lambda: accel[0]               # stand-in for SDL_GameControllerGetSensorData
+
+
+def settle(vec, frames=60):
+    accel[0] = vec
+    for _ in range(frames):
+        clock.t += 1 / 60
+        inp.update()
+
+
+def wheel(deg):                                      # pad held upright like a wheel, rotated clockwise by deg
+    r = math.radians(deg)
+    return (-G * math.sin(r), G * math.cos(r), 0.0)
+
+
+def flat(deg):                                       # pad lying face-up, rolled right side down by deg
+    r = math.radians(deg)
+    return (-G * math.sin(r), 0.0, G * math.cos(r))
+
+
+check(inp.has_tilt, "with an accelerometer, tilt steering is available")
+settle(wheel(0))
+check(inp.gyro_steer == 0.0 and abs(inp.tilt) < 0.01, "held level -> straight (tilt %.1f deg)" % math.degrees(inp.tilt))
+settle(wheel(2))
+check(inp.gyro_steer == 0.0, "2 deg is inside the deadzone")
+settle(wheel(22))
+expect = (22 - config.GYRO_STEER_DEADZONE_DEG) / (config.GYRO_STEER_FULL_DEG - config.GYRO_STEER_DEADZONE_DEG)
+check(abs(inp.gyro_steer - expect) < 0.03, "wheel tilted right 22 deg -> steer %.2f (expected %.2f)" % (inp.gyro_steer, expect))
+settle(wheel(-22))
+check(abs(inp.gyro_steer + expect) < 0.03, "wheel tilted left 22 deg -> steer %.2f" % inp.gyro_steer)
+settle(flat(22))
+check(abs(inp.gyro_steer - expect) < 0.03, "flat pad rolled right 22 deg gives the same steer %.2f" % inp.gyro_steer)
+settle(wheel(75))
+check(inp.gyro_steer == 1.0, "far past full lock is clamped to 1.0")
+settle(wheel(-75))
+check(inp.gyro_steer == -1.0, "and to -1.0 the other way")
+
+inp.gyro_steer_mode = 2
+settle(wheel(22))
+check(abs(inp.gyro_steer + expect) < 0.03, "reversed mode flips the direction (%.2f)" % inp.gyro_steer)
+inp.gyro_steer_mode = 0
+settle(wheel(22))
+check(inp.gyro_steer == 0.0, "mode off -> no gyro steering")
+inp.gyro_steer_mode = 1
+settle(wheel(22))
+check(inp.gyro_steer > 0.3, "back on -> steering again")
+
+axis(h, AX_LX, 0.0)
+sdl.SDL_JoystickSetVirtualButton(h, 9, 1)            # LB held = arm gyro-aim, so tilt steering pauses
+sdl.SDL_JoystickUpdate()
+settle(wheel(22), 5)
+check("lb" in inp.held and inp.gyro_steer == 0.0, "holding LB suspends tilt steering")
+sdl.SDL_JoystickSetVirtualButton(h, 9, 0)
+sdl.SDL_JoystickUpdate()
+settle(wheel(22), 5)
+
+settle(wheel(15))
+inp.recentre()
+settle(wheel(15))
+check(inp.gyro_steer == 0.0, "recentre makes the current pose 'straight'")
+settle(wheel(35))
+check(inp.gyro_steer > 0.3, "and tilting from there still steers (%.2f)" % inp.gyro_steer)
+inp.recentre()
+settle(wheel(65))                                  # 30 deg from the new centre (recentred at 35)
+before = inp.gyro_steer
+check(before > 0.3, "(holding a %.2f steer before the shake)" % before)
+settle((40.0, 5.0, 25.0), 5)                         # |a| of about 47 m/s2: the pad is being shaken, ignore it
+check(abs(inp.gyro_steer - before) < 0.02, "a shaken reading is ignored, not obeyed (%.2f -> %.2f)" % (before, inp.gyro_steer))
+
+# the setting is remembered between launches
+inp.gyro_steer_mode = 0
+inp.cycle_gyro_steer(1)
+check(inp.gyro_steer_mode == 1 and json.load(open(settings.PATH))["gyro_steer_mode"] == 1, "choice is saved to settings.json")
+inp.cycle_gyro_steer(1)
+inp.cycle_gyro_steer(1)
+check(inp.gyro_steer_mode == 0, "menu option cycles Off -> On -> Reversed -> Off")
+inp.cycle_gyro_steer(1)
+check(Input().gyro_steer_mode == 1, "a new Input() starts with the saved choice")
+inp.cycle_gyro_steer(-1)
+sdl.SDL_JoystickDetachVirtual(idx)
+sdl.SDL_JoystickUpdate()
+inputs_mod.time = real_time
+
+# ---- 7. the whole game with a pad connected at launch ----
 idx, h = attach_pad()
 from main import App                                 # noqa: E402
 
@@ -164,6 +276,30 @@ for _ in range(90):
     app.graphicsEngine.renderFrame()
 check(app.stack[-1].truck.speed > 50, "right trigger drives the truck (speed %.0f)" % app.stack[-1].truck.speed)
 axis(h, AX_RT, 0.0)
+
+# gyro steering turns the truck exactly like the left stick does
+from game.truck import Truck                         # noqa: E402
+
+
+class Pushed:                                        # minimal stand-in for Input
+    def __init__(self, lx=0.0, gyro=0.0):
+        self.lx, self.ly, self.rt, self.lt, self.gyro_steer = lx, 0.0, 1.0, 0.0, gyro
+
+
+def heading_after(inp_like):
+    tr = Truck((700, 1000), 0.0)
+    tr.speed = 150.0
+    for _ in range(30):
+        tr.update(1 / 60, inp_like, k.world, 0.0)
+        tr.speed = 150.0
+    return tr.h
+
+
+h_stick, h_gyro = heading_after(Pushed(lx=0.5)), heading_after(Pushed(gyro=0.5))
+check(abs(h_stick) > 0.05 and abs(h_stick - h_gyro) < 1e-6, "gyro steer 0.5 turns the truck like stick 0.5 (%.3f vs %.3f rad)" % (h_stick, h_gyro))
+h_both = heading_after(Pushed(lx=0.9, gyro=0.9))
+check(abs(h_both - heading_after(Pushed(lx=1.0))) < 1e-6, "stick + gyro together are capped at full lock")
+
 sdl.SDL_JoystickDetachVirtual(idx)
 for _ in range(5):
     app.advance(1 / 60)
